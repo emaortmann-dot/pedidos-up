@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1f4e78">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Pedidos Up">
+<title>Pedidos – Grupo Up</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  :root { --azul:#1f4e78; --azul2:#2e6da4; --gris:#f3f5f8; --borde:#d6dce4; --rojo:#c0392b; --verde:#1e8449; --amar:#b9770e; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system, "Segoe UI", Roboto, Arial, sans-serif; background:var(--gris); color:#1c2430; font-size:15px; }
+  header { background:var(--azul); color:#fff; padding:12px 16px; padding-top:calc(12px + env(safe-area-inset-top)); display:flex; align-items:center; justify-content:space-between; gap:8px; position:sticky; top:0; z-index:5; }
+  header h1 { font-size:17px; margin:0; font-weight:600; }
+  header small { opacity:.75; font-weight:400; }
+  header .btns { display:flex; gap:6px; }
+  header button { background:transparent; border:1px solid rgba(255,255,255,.5); color:#fff; padding:6px 10px; font-size:14px; }
+  #estado { display:none; padding:8px 16px; font-size:14px; }
+  #estado.offline { display:block; background:#fdebd0; color:#7e5109; }
+  #estado.cola { display:block; background:#d6eaf8; color:#1b4f72; }
+  #estado.error { display:block; background:#fadbd8; color:#922b21; }
+  #estado button { margin-left:8px; padding:3px 10px; font-size:13px; }
+  main { max-width:860px; margin:0 auto; padding:14px; padding-bottom:calc(14px + env(safe-area-inset-bottom)); }
+  .card { background:#fff; border:1px solid var(--borde); border-radius:10px; padding:14px; margin-bottom:12px; }
+  h2 { font-size:18px; margin:0 0 12px; }
+  label { display:block; font-size:13px; color:#4a5566; margin:10px 0 4px; }
+  input, select, textarea { width:100%; padding:9px 10px; border:1px solid var(--borde); border-radius:8px; font-size:16px; font-family:inherit; background:#fff; }
+  textarea { min-height:60px; }
+  button { padding:9px 14px; border-radius:8px; border:1px solid var(--borde); background:#fff; font-size:15px; cursor:pointer; font-family:inherit; }
+  button.prim { background:var(--azul2); color:#fff; border-color:var(--azul2); }
+  button.ok { background:var(--verde); color:#fff; border-color:var(--verde); }
+  button.peligro { color:var(--rojo); border-color:var(--rojo); }
+  button:disabled { opacity:.5; cursor:wait; }
+  .fila { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .fila > * { flex:1; min-width:140px; }
+  .acciones { display:flex; gap:8px; flex-wrap:wrap; margin-top:14px; }
+  .chips { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px; }
+  .chip { padding:6px 12px; border-radius:20px; border:1px solid var(--borde); background:#fff; font-size:14px; }
+  .chip.on { background:var(--azul); color:#fff; border-color:var(--azul); }
+  .ped { display:flex; justify-content:space-between; gap:10px; cursor:pointer; }
+  .ped .t { font-weight:600; }
+  .muted { color:#6b7686; font-size:13px; }
+  .badge { display:inline-block; padding:2px 8px; border-radius:10px; font-size:12px; font-weight:600; white-space:nowrap; }
+  .b-PENDIENTE { background:#fdebd0; color:var(--amar); }
+  .b-ENTREGADO, .b-RECIBIDO { background:#d5f5e3; color:var(--verde); }
+  .b-PARCIAL { background:#fcf3cf; color:#7d6608; }
+  .b-ANULADO { background:#eaeaea; color:#666; }
+  .b-SERVICIO { background:#d6eaf8; color:var(--azul); }
+  .b-PROVEEDOR { background:#e8daef; color:#6c3483; }
+  .b-ENVIAR { background:#d6eaf8; color:#1b4f72; }
+  table { width:100%; border-collapse:collapse; }
+  th, td { text-align:left; padding:7px 6px; border-bottom:1px solid var(--borde); font-size:14px; vertical-align:middle; }
+  th { font-size:12px; color:#4a5566; text-transform:uppercase; }
+  td input { padding:6px 8px; }
+  .item { border:1px solid var(--borde); border-radius:8px; padding:10px; margin-bottom:8px; background:#fafbfc; }
+  .item .fila > .cant { max-width:110px; min-width:90px; flex:0 0 110px; }
+  .item .x { flex:0 0 40px; min-width:40px; color:var(--rojo); }
+  .info { font-size:12px; color:#6b7686; margin-top:4px; }
+  .bajo { color:var(--rojo); font-weight:600; }
+  .check { display:flex; align-items:center; gap:8px; margin-top:12px; font-size:14px; color:#1c2430; }
+  .check input { width:auto; }
+  #toast { position:fixed; left:50%; bottom:calc(20px + env(safe-area-inset-bottom)); transform:translateX(-50%); background:#1c2430; color:#fff; padding:10px 16px; border-radius:8px; display:none; max-width:90%; z-index:10; }
+  #toast.err { background:var(--rojo); }
+  .cargando { text-align:center; padding:40px; color:#6b7686; }
+  .logo { width:72px; height:72px; border-radius:16px; display:block; margin:10px auto 6px; }
+  .remito { background:#fff; padding:24px; border:1px solid var(--borde); max-width:760px; margin:0 auto; }
+  .remito .enc { display:flex; justify-content:space-between; border-bottom:2px solid #000; padding-bottom:10px; margin-bottom:12px; }
+  .remito .marca { font-size:26px; font-weight:800; letter-spacing:1px; }
+  .remito .sub { font-size:12px; }
+  .remito .nro { text-align:right; }
+  .remito .nro b { font-size:20px; }
+  .remito td, .remito th { border:1px solid #000; }
+  .remito .firmas { display:flex; gap:40px; margin-top:50px; }
+  .remito .firmas div { flex:1; border-top:1px solid #000; text-align:center; padding-top:4px; font-size:13px; }
+  @media print {
+    header, #estado, .noprint, #toast { display:none !important; }
+    body { background:#fff; }
+    main { padding:0; max-width:none; }
+    .remito { border:none; padding:0; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Grupo Up · Pedidos <small id="usr"></small></h1>
+  <div class="btns">
+    <button id="btn-instalar" style="display:none">Instalar</button>
+    <button id="btn-inicio">Inicio</button>
+    <button id="btn-salir" style="display:none">Salir</button>
+  </div>
+</header>
+<div id="estado"></div>
+<main id="app"><div class="cargando">Cargando…</div></main>
+<div id="toast"></div>
+
+<datalist id="dl-productos"></datalist>
+<datalist id="dl-servicios"></datalist>
+<datalist id="dl-proveedores"></datalist>
+
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
