@@ -8,6 +8,8 @@ let API_URL = (window.CONFIG && CONFIG.API_URL) || localStorage.getItem(LS.url) 
 let CLAVE = localStorage.getItem(LS.clave) || '';
 let D = null, PEDIDOS = [], ACTUAL = null, NUEVO = null;
 let filtroEstado = 'PENDIENTE', filtroTipo = 'TODOS';
+let F = { desde: '', hasta: '', servicio: '', proveedor: '', producto: '' };
+let verFiltros = false;
 let vista = 'inicio', sinSenal = false, enviando = false, instalador = null;
 
 /* ---------- utilidades ---------- */
@@ -225,12 +227,63 @@ function errorPantalla(e) {
   app('<div class="card">' + esc(e.message) + '<div class="acciones"><button onclick="irInicio()">Reintentar</button></div></div>');
 }
 
+/* fecha 'dd/mm/aaaa' o 'aaaa-mm-dd' → número aaaammdd para comparar */
+function fechaNum(s) {
+  s = String(s || '');
+  let m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+  if (m) return Number(m[3]) * 10000 + Number(m[2]) * 100 + Number(m[1]);
+  m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (m) return Number(m[1]) * 10000 + Number(m[2]) * 100 + Number(m[3]);
+  return 0;
+}
+function filtrosActivos() { return Object.keys(F).filter(k => F[k]).length; }
+function setFiltro(k, v) { F[k] = String(v || '').trim(); renderInicio(); }
+function limpiarFiltros() { F = { desde: '', hasta: '', servicio: '', proveedor: '', producto: '' }; renderInicio(); }
+
+function pasaFiltros(p) {
+  if (filtroTipo !== 'TODOS' && p.tipo !== filtroTipo) return false;
+  if (filtroEstado === 'PENDIENTE' && p.estado !== 'PENDIENTE') return false;
+  if (filtroEstado === 'CERRADOS' && (p.estado === 'PENDIENTE' || p.estado === 'ANULADO')) return false;
+  const f = fechaNum(p.fecha);
+  if (F.desde && f < fechaNum(F.desde)) return false;
+  if (F.hasta && f > fechaNum(F.hasta)) return false;
+  if (F.servicio || F.proveedor) {            // si elegís los dos, muestra pedidos de uno u otro
+    const okS = F.servicio && p.tipo === 'SERVICIO' && p.destino === F.servicio;
+    const okP = F.proveedor && p.tipo === 'PROVEEDOR' && p.destino === F.proveedor;
+    if (!okS && !okP) return false;
+  }
+  if (F.producto && (p.arts || []).indexOf(F.producto) < 0) return false;
+  return true;
+}
+
+function htmlFiltros() {
+  const n = filtrosActivos();
+  let h = '<div class="card"><div class="fila" style="justify-content:space-between">' +
+    '<b style="flex:1">Filtros' + (n ? ' (' + n + ' activo' + (n > 1 ? 's' : '') + ')' : '') + '</b>' +
+    '<div style="flex:0;min-width:auto;display:flex;gap:6px">' +
+      (n ? '<button onclick="limpiarFiltros()">Limpiar</button>' : '') +
+      '<button onclick="verFiltros=!verFiltros;renderInicio()">' + (verFiltros ? 'Ocultar' : 'Mostrar') + '</button>' +
+    '</div></div>';
+  if (verFiltros) {
+    h += '<div class="fila">' +
+        '<div><label>Desde</label><input type="date" value="' + esc(F.desde) + '" onchange="setFiltro(\'desde\',this.value)"></div>' +
+        '<div><label>Hasta</label><input type="date" value="' + esc(F.hasta) + '" onchange="setFiltro(\'hasta\',this.value)"></div>' +
+      '</div><div class="fila">' +
+        '<div><label>Servicio</label><select onchange="setFiltro(\'servicio\',this.value)"><option value="">Todos</option>' +
+          D.servicios.map(s => '<option' + (s === F.servicio ? ' selected' : '') + '>' + esc(s) + '</option>').join('') + '</select></div>' +
+        '<div><label>Proveedor</label><select onchange="setFiltro(\'proveedor\',this.value)"><option value="">Todos</option>' +
+          D.proveedores.map(s => '<option' + (s === F.proveedor ? ' selected' : '') + '>' + esc(s) + '</option>').join('') + '</select></div>' +
+      '</div>' +
+      '<label>Producto</label><input list="dl-productos" placeholder="Escribí para buscar" value="' + esc(F.producto) + '" onchange="setFiltro(\'producto\',this.value)" autocomplete="off">' +
+      '<div class="info">Las fechas son las del pedido. Si elegís un servicio y un proveedor a la vez, se muestran los pedidos de los dos.</div>';
+  }
+  return h + '</div>';
+}
+
 function renderInicio() {
   const est = [['PENDIENTE', 'Pendientes'], ['CERRADOS', 'Entregados / recibidos'], ['TODOS', 'Todos']];
   const tip = [['TODOS', 'Todo'], ['SERVICIO', 'Servicios'], ['PROVEEDOR', 'Proveedores']];
-  const lista = PEDIDOS.filter(p =>
-    (filtroTipo === 'TODOS' || p.tipo === filtroTipo) &&
-    (filtroEstado === 'TODOS' || (filtroEstado === 'PENDIENTE' ? p.estado === 'PENDIENTE' : (p.estado !== 'PENDIENTE' && p.estado !== 'ANULADO'))));
+  const lista = PEDIDOS.filter(pasaFiltros);
   const pendS = PEDIDOS.filter(p => p.estado === 'PENDIENTE' && p.tipo === 'SERVICIO').length;
   const pendP = PEDIDOS.filter(p => p.estado === 'PENDIENTE' && p.tipo === 'PROVEEDOR').length;
   const cola = leerLS(LS.cola, []);
@@ -244,13 +297,15 @@ function renderInicio() {
       '<div><span class="badge b-ENVIAR">SIN ENVIAR</span></div></div>').join('') : '') +
     '<div class="chips">' + est.map(x => '<button class="chip' + (filtroEstado === x[0] ? ' on' : '') + '" onclick="filtroEstado=\'' + x[0] + '\';renderInicio()">' + x[1] + '</button>').join('') + '</div>' +
     '<div class="chips">' + tip.map(x => '<button class="chip' + (filtroTipo === x[0] ? ' on' : '') + '" onclick="filtroTipo=\'' + x[0] + '\';renderInicio()">' + x[1] + '</button>').join('') + '</div>' +
+    htmlFiltros() +
+    '<div class="muted" style="margin:0 2px 8px">' + lista.length + ' pedido' + (lista.length === 1 ? '' : 's') + '</div>' +
     (lista.length ? lista.map(p =>
       '<div class="card ped" onclick="verPedido(\'' + esc(p.id) + '\')">' +
         '<div><div class="t">' + esc(p.destino) + '</div>' +
         '<div class="muted">' + esc(p.id) + ' · ' + esc(p.fecha) + ' · ' + p.items + ' art. · ' + esc(p.responsable) +
         (p.comprobante ? ' · ' + (p.tipo === 'SERVICIO' ? 'Remito ' : 'Comp. ') + esc(p.comprobante) : '') + '</div></div>' +
         '<div style="text-align:right">' + badgeTipo(p.tipo) + '<br>' + badgeEstado(p.estado) + '</div>' +
-      '</div>').join('') : '<div class="card muted">No hay pedidos con este filtro.</div>')
+      '</div>').join('') : '<div class="card muted">No hay pedidos con estos filtros.</div>')
   );
 }
 
