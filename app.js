@@ -157,7 +157,7 @@ function pantallaIngreso(msg) {
   app(
     '<div class="card" style="max-width:420px;margin:30px auto">' +
       '<img src="icon-192.png" class="logo" alt="">' +
-      '<h2 style="text-align:center">Pedidos – Grupo Up</h2>' +
+      '<h2 style="text-align:center">Pedidos – Cleaning Up</h2>' +
       (msg ? '<div class="bajo" style="margin-bottom:8px">' + esc(msg) + '</div>' : '') +
       (pideUrl ? '<label>URL de la app (termina en /exec)</label><input id="l-url" value="' + esc(API_URL) + '" autocomplete="off">' : '') +
       '<label>Tu clave</label><input id="l-clave" type="password" inputmode="numeric" autocomplete="current-password">' +
@@ -495,11 +495,15 @@ async function verRemito(nro) {
     (!r.anulado && r.tipo === 'ENTREGA' ? '<button class="peligro" onclick="anularRemito(\'' + esc(r.nro) + '\')">Anular remito</button>' : '') + '</div>' +
     '<div class="remito">' +
       (r.anulado ? '<div style="border:3px solid #c0392b;color:#c0392b;font-weight:800;font-size:22px;text-align:center;padding:6px;margin-bottom:12px">REMITO ANULADO</div>' : '') +
-      '<div class="enc"><div><div class="marca">GRUPO UP</div><div class="sub">Almacenamiento y Venta de Productos de Limpieza</div><div style="margin-top:6px;font-weight:700">' + esc(r.tipo) + '</div></div>' +
+      '<div class="enc"><div><div class="marca">CLEANING UP</div><div style="margin-top:6px;font-weight:700">' + esc(r.tipo) + '</div></div>' +
       '<div class="nro">REMITO<br>N.º <b>' + esc(r.nro) + '</b><br>Fecha: ' + esc(r.fecha) + '</div></div>' +
       '<table style="margin-bottom:12px"><tr><th>Servicio / destino</th><th>Responsable</th></tr><tr><td>' + esc(r.destino) + '</td><td>' + esc(r.responsable) + '</td></tr></table>' +
       '<table><tr><th style="width:40px">N.º</th><th>Artículo</th><th style="width:90px">Unidad</th><th style="width:90px">Cantidad</th></tr>' + filas.join('') + '</table>' +
-      '<div class="firmas"><div>Entregó</div><div>Recibió (firma y aclaración)</div></div>' +
+      '<div class="firmas">' +
+        '<div><b>ENTREGA</b><br>Firma<br><span class="lin">Aclaración:</span><span class="lin">DNI:</span></div>' +
+        '<div><b>RECIBE</b><br>Firma<br><span class="lin">Aclaración:</span><span class="lin">DNI:</span></div>' +
+        '<div><b>CONFORMIDAD<br>RESPONSABLE DEL LUGAR</b><br>Firma<br><span class="lin">Aclaración:</span><span class="lin">DNI:</span></div>' +
+      '</div>' +
     '</div>'
   );
 }

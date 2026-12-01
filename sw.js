@@ -1,6 +1,6 @@
 // Service worker: guarda la app en el celular para que abra aunque no haya señal.
 // Al cambiar archivos de la app, subí el número de versión para forzar la actualización.
-const CACHE = 'pedidos-up-v2';
+const CACHE = 'pedidos-up-v3';
 const ARCHIVOS = ['./', './index.html', './app.js', './config.js', './manifest.webmanifest',
   './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
 
